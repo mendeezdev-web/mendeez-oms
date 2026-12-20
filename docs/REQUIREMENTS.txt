@@ -1,0 +1,142 @@
+Mendeez OMS and inventory sync requirements
+Dec 19, 2026 · @Sameer
+We need two things built: an Order Management System (OMS) that takes every Shopify order from placement to delivery, and an inventory sync that keeps Shopify stock matched to our inventory system, GTECH, every 15 minutes. This doc lists what both must do.
+Systems it must connect to
+System
+ | What we use it for
+ | What the build needs from it
+ | Shopify
+ | Our online store
+ | Read new orders, edit orders, write inventory quantities
+ | GTECH
+ | Inventory and billing across our outlets, warehouse and factory
+ | Read stock per location, create orders, attach courier details, update and complete orders
+ | PostEx
+ | Courier
+ | Book, cancel and track shipments, and get its city list
+ | M&P
+ | Courier
+ | Book, cancel and track shipments
+ | We will provide API documentation and credentials for each system. Adding another courier later should be straightforward.
+Order Management System (OMS)
+Order intake
+Every new Shopify order must appear in the OMS within about a minute, using Shopify’s order webhook (signature verified).
+A scheduled backup sync must catch any order the webhook misses, without creating duplicates.
+Each order needs a quick preview: customer, items, totals and history.
+Order information
+Field
+ | Requirement
+ | Order ID
+ | The Shopify order number. Use the same ID with GTECH and the couriers.
+ | Customer, phone, address
+ | From Shopify, editable. Phone must be converted to 03xxxxxxxxx format.
+ | City
+ | A dropdown matching the courier’s city list exactly. Highlight orders with no city.
+ | Items
+ | Barcode/SKU, quantity, price per line
+ | Discount, shipping, total
+ | Total = items − discount + shipping
+ | Payment
+ | COD or Prepaid. The COD amount is the total for COD orders and 0 for prepaid.
+ | Comment
+ | Free text by our team. It can be added or edited on any order in any stage, and shows on hover.
+ | Courier, tracking number
+ | Filled in at booking
+ | Stages
+Each stage is a tab. An All Orders tab shows everything. Every tab needs multi-select, bulk actions, and a comment option on each order.
+Stage
+ | What happens
+ | Moves to
+ | Pending Orders
+ | Every new order lands here with an Approve button and a Cancel button. Approve checks every item’s stock in GTECH. Cancel cancels the order.
+ | Confirmed Orders if everything is in stock, Inv Issue if anything is short
+ | Inv Issue
+ | At least 1 piece is out of stock. Team removes or swaps the item; the change must also update the order in Shopify.
+ | Back to Confirmed Orders automatically once every piece is in stock
+ | Confirmed Orders
+ | All pieces available
+ | Courier Booking
+ | Courier Booking
+ | Team picks PostEx or M&P and books selected orders. The real tracking number comes back from the courier.
+ | Approval
+ | Approval
+ | Booked orders wait for approval before dispatch
+ | Dispatched
+ | Dispatched
+ | Team prints dispatch slips. The order is created in GTECH with its stock hold and courier details.
+ | Pending Shipment
+ | Pending Shipment
+ | With the courier. Shows live tracking: a preview on hover, the full history on click.
+ | Delivered to Customer or Return Delivered, automatically from the courier status
+ | Delivered to Customer
+ | Courier confirms delivery
+ | End
+ | Return Delivered
+ | Return has reached us
+ | End
+ | Business rules
+One missing piece blocks the whole order. An order with 2 items and 1 out of stock goes to Inv Issue.
+The stock hold in GTECH is created at dispatch, not at confirmation or booking.
+All online orders belong to GTECH’s E-Commerce location (code 00100010019).
+Cancelling must also cancel the courier booking, if there is one, and update the order status in GTECH.
+Barcode matching between Shopify and GTECH: numeric barcodes are compared as 7 digits with leading zeros (212 = 0000212). Barcodes with letters (like pj-34-4) are compared as-is, ignoring case.
+Default parcel weight is 0.5 kg.
+Courier booking
+PostEx requires the city name to match its city list exactly, a phone in 03xxxxxxxxx format, the COD amount (0 for prepaid), and our order number as the reference.
+M&P needs pieces, weight, COD amount, our order number as reference, product details and service type (Overnight).
+After booking, the tracking number must be saved on the order and sent to GTECH.
+Courier failures must show a clear message per order. One failed order must not stop the rest of a bulk booking.
+Dispatch slip
+Label size 6.9 in wide × 3.6 in tall, matching our label stock, with Mendeez branding only.
+Barcode and QR code for the tracking number and the order number, with sharp, readable text when printed.
+Bulk printing for selected orders.
+Must work on our office network, which blocks outside CDNs, so no externally loaded libraries.
+Inventory sync (GTECH → Shopify)
+Every 15 minutes, set each Shopify product variant’s available quantity to its total GTECH stock across all locations, minus 1 (never below 0). GTECH is the source of truth.
+Rules
+Add up stock for each barcode across all 10 locations below, because any outlet can fulfil an online order.
+Keep a 1-unit buffer: Shopify shows GTECH total − 1.
+A Shopify variant with no matching GTECH barcode is set to 0.
+A GTECH barcode with no matching Shopify variant is skipped and reported.
+If any GTECH location fails to load, the sync must stop and report an error. It must never treat a failed location as zero stock.
+Use the same barcode matching rules as the OMS.
+The catalog is 3,500+ products and a full sync can mean 13,000+ updates. The sync must handle that within the hosting platform’s limits; for example, by splitting the work across runs and resuming where it stopped.
+We need a button to run the sync on demand.
+GTECH locations
+Location
+ | GTECH code
+ | DHA Cricket Stadium
+ | 00100010001
+ | The Warehouse (Badar)
+ | 00100010002
+ | Ocean Mall
+ | 00100010003
+ | Mendeez Atrium Mall
+ | 00100010004
+ | Tariq Road
+ | 00100010008
+ | Lucky One Mall
+ | 00100010009
+ | Square One Mall
+ | 00100010017
+ | E-Commerce
+ | 00100010019
+ | Mendeez Dolmen Mall T.Road
+ | 00100010023
+ | Factory
+ | 00100020001
+ | The location list must be easy to update when an outlet opens or closes.
+Reports we need
+A summary after every run: updated, set to 0, skipped, errors.
+The list of GTECH barcodes with no Shopify match.
+Total units in Shopify against total units in GTECH.
+A check for a single product: its GTECH stock per location and its Shopify quantity.
+A preview of what the next sync would change, without changing anything.
+Technical requirements
+Our current stack is Cloudflare Workers, Supabase and an HTML dashboard. We prefer the build to fit into it.
+All API keys and credentials must stay on the server, never in front-end code.
+Errors from Shopify, GTECH and the couriers must be logged and visible to us.
+To agree before building
+Should Approval need a click on each order, or is it a holding area before dispatch?
+Should the Confirm stock check use the E-Commerce location only, or all 10 locations?
+When should the order be marked completed in GTECH (the step that deducts stock): at dispatch or at delivery?

@@ -1,0 +1,28 @@
+-- Scheduled jobs with Supabase (pg_cron + pg_net). Run ONCE in the Supabase SQL editor after the app is deployed.
+-- 1) Enable the extensions: Dashboard -> Database -> Extensions -> pg_cron, pg_net.
+-- 2) Replace the two values below. Keep this file with real values OUT of git.
+--      APP_URL     e.g. https://oms.yourcompany.com   (no trailing slash)
+--      CRON_SECRET the same value as the CRON_SECRET environment variable of the app
+
+-- Inventory sync GTECH -> Shopify, every 15 minutes (resumes unfinished runs on the next tick)
+select cron.schedule('mendeez-inventory-sync', '*/15 * * * *', $$
+  select net.http_get(
+    url := 'APP_URL/api/cron/sync-inventory',
+    headers := jsonb_build_object('Authorization', 'Bearer CRON_SECRET'),
+    timeout_milliseconds := 290000
+  );
+$$);
+
+-- Backup order sync (catches orders the Shopify webhook missed) + tracking refresh, every 5 minutes
+select cron.schedule('mendeez-orders-sync', '*/5 * * * *', $$
+  select net.http_get(
+    url := 'APP_URL/api/cron/orders-sync',
+    headers := jsonb_build_object('Authorization', 'Bearer CRON_SECRET'),
+    timeout_milliseconds := 120000
+  );
+$$);
+
+-- Housekeeping: delete old failed-sign-in rows (only the last 15 minutes count), hourly
+select cron.schedule('mendeez-login-failures-cleanup', '17 * * * *', $$ delete from login_failures where at < now() - interval '1 hour'; $$);
+
+-- To remove:  select cron.unschedule('mendeez-inventory-sync');  select cron.unschedule('mendeez-orders-sync');  select cron.unschedule('mendeez-login-failures-cleanup');

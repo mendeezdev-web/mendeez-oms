@@ -13,6 +13,11 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
+  {
+    // External API payloads (Shopify/GTECH/couriers/Supabase) are loosely typed JSON.
+    files: ["src/lib/**", "src/app/api/**"],
+    rules: { "@typescript-eslint/no-explicit-any": "off" },
+  },
 ]);
 
 export default eslintConfig;
