@@ -1,6 +1,5 @@
 import { guard, json } from "@/lib/api";
 import { buildDashboard, mapSyncRow } from "@/lib/dashboard/compute";
-import { maybeSeedDemo } from "@/lib/oms/seed";
 import { getStore, type Row } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +17,6 @@ export async function GET(req: Request) {
     const hit = cache.get(days);
     if (hit && Date.now() - hit.at < CACHE_MS) return json(hit.body);
 
-    await maybeSeedDemo();
     const store = getStore();
 
     // Page through the table (PostgREST caps a single response at ~1000 rows).

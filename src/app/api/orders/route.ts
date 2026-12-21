@@ -1,5 +1,4 @@
 import { fail, guard, json } from "@/lib/api";
-import { maybeSeedDemo } from "@/lib/oms/seed";
 import { countByStage, listOrders, ORDER_FILTER_KEYS, type OrderFilterKey } from "@/lib/oms/repo";
 import { STAGES, type OrdersListResponse, type Stage } from "@/lib/types";
 
@@ -21,7 +20,6 @@ export async function GET(req: Request) {
       if (!filters.includes(key as OrderFilterKey)) filters.push(key as OrderFilterKey);
     }
 
-    await maybeSeedDemo();
     const [{ orders, total }, counts] = await Promise.all([listOrders({ stage, q, limit, offset, filters }), countByStage(q)]);
     const body: OrdersListResponse = { orders, total, counts };
     return json(body);

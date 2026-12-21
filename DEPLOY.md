@@ -5,8 +5,8 @@ Node serverless functions or a Node server: **Vercel** (simplest), Railway, Rend
 **All credentials stay server-side** (hosting environment variables). Nothing secret is bundled into front-end code; the
 Settings → Integrations page only shows *whether* a variable is set.
 
-> In production the app **never falls back to demo data**. If a variable is missing you get a clear error (and a red row in
-> Settings → Integrations) instead of fake orders. Demo mode exists only in local development, or when `FORCE_MOCK=true`.
+> There is no demo mode and no fake data. If a variable is missing you get a clear error (and a red row in
+> Settings → Integrations).
 
 ## 0. You need
 - Node 20+ locally; a Supabase project; a Next.js host (e.g. a Vercel account).

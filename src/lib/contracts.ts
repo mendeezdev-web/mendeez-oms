@@ -1,7 +1,6 @@
 /**
  * Interfaces between backend modules. Each module is implemented by a different owner; code against these only.
- * Every external client MUST work in MOCK mode (deterministic fake data, no network) when its credentials are missing,
- * so the whole app can be demoed and tested without real credentials. Use `isMock('shopify' | 'gtech' | 'postex' | 'mnp')` from lib/env.ts.
+ * Every external client talks to the real service; missing credentials fail with a clear error (see missingEnv in lib/env.ts).
  */
 import type { CourierId, Order, OrderItem, TrackingInfo } from "./types";
 

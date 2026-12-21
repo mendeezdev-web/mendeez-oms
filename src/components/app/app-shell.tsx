@@ -23,7 +23,7 @@ const NAV: { href: string; label: string; icon: typeof Boxes; perm: Permission }
 /** The single uniform shell used by every page. Pages render only their own content inside <PageHeader/> + body. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { user, can, logout, loading, demo } = useSession();
+  const { user, can, logout, loading } = useSession();
   const [pwOpen, setPwOpen] = useState(false);
   if (path.startsWith("/print") || path === "/login") return <>{children}</>; // chrome-free views
   return (
@@ -71,11 +71,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <main className="min-w-0 flex-1">
-        {demo.length > 0 && (
-          <div role="status" className="border-b bg-amber-100 px-6 py-1.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            <strong>Demo data</strong> — not connected to live systems: {demo.join(", ")}. Orders, stock and bookings you see here are fake.
-          </div>
-        )}
         {children}
       </main>
     </div>

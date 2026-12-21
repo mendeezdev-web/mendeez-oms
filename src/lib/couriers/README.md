@@ -5,16 +5,11 @@
 ## Add a courier
 1. Add the id to `CourierId` (+ label) in `src/lib/types.ts` and to `COURIERS` in `config.ts`.
 2. Create `src/lib/couriers/<name>.ts` exporting a `CourierClient` (copy `mnp.ts`; keep an "API SPEC" block at the top).
-3. Add one line to `registry.ts`. Add its env vars to `env.ts` (`REQUIRED`) / `.env.example` for mock-mode switching.
+3. Add one line to `registry.ts`. Add its env vars to `env.ts` (`REQUIRED`) and `.env.example`.
 
 ## Env vars
 PostEx: `POSTEX_API_TOKEN`, `POSTEX_BASE_URL` (default `https://api.postex.pk/services/integration/api`), optional `POSTEX_PICKUP_ADDRESS_CODE`.
 M&P: `MNP_USERNAME`, `MNP_PASSWORD`, `MNP_BASE_URL` (default `https://mnpcourier.com/mycodapi`).
-Missing credentials (or `FORCE_MOCK=true`) => mock mode.
-
-## Mock mode
-Fake numbers `PX` + 10 digits / `MNP` + 9 digits, kept in memory on `globalThis`. `track()` goes booked -> in_transit (~1 min) -> delivered (~3 min); numbers ending in `7` end as `returned`. Cancel works until delivered/returned. Unknown numbers (e.g. after a dev restart) are adopted as freshly booked.
-
 ## Assumptions to verify against the real docs (all isolated in the "API SPEC" block of each file)
 PostEx (auth header `token`):
 - `GET /order/v1/get-operational-city` -> `{ dist: [{ operationalCityName, isDeliveryCity }] }` (cached 30 min in memory, stale copy served on failure)

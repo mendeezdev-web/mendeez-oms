@@ -1,4 +1,4 @@
-import { env, isMock } from "./env";
+import { env } from "./env";
 
 /** Constant-time string compare (no early exit on the first differing character). */
 export function safeEqual(a: string, b: string): boolean {
@@ -8,9 +8,9 @@ export function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** Bearer-secret check shared by every /api/cron/* route. Without CRON_SECRET it is only open in demo mode. */
+/** Bearer-secret check shared by every /api/cron/* route. Without CRON_SECRET every call is refused. */
 export function cronAuthorised(req: Request): boolean {
   const secret = env("CRON_SECRET");
-  if (!secret) return isMock("shopify");
+  if (!secret) return false;
   return safeEqual(req.headers.get("authorization") ?? "", `Bearer ${secret}`);
 }

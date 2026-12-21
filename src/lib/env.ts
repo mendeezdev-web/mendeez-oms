@@ -18,21 +18,7 @@ export function requireEnv(name: string): string {
   if (!v) throw new Error(`Missing environment variable ${name}`);
   return v;
 }
-/**
- * true => the client runs on fake demo data.
- * Development: automatic when credentials are missing. Production: ONLY when FORCE_MOCK=true, so a missing
- * variable fails loudly instead of silently showing fake orders and fake stock to the team.
- */
-export function isMock(service: ServiceName): boolean {
-  if (env("FORCE_MOCK") === "true") return true;
-  if (process.env.NODE_ENV === "production") return false;
-  return REQUIRED[service].some((k) => !env(k));
-}
 /** Names of required variables that are not set for a service. */
 export function missingEnv(service: ServiceName): string[] {
   return REQUIRED[service].filter((k) => !env(k));
-}
-/** Services currently serving demo data (shown as a banner in the UI). */
-export function mockServices(): ServiceName[] {
-  return (Object.keys(REQUIRED) as ServiceName[]).filter(isMock);
 }

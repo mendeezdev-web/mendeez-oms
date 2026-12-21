@@ -1,9 +1,9 @@
 /**
- * Tiny table store: Supabase (PostgREST) when configured, in-memory otherwise (dev/demo).
+ * Tiny table store over Supabase (PostgREST). Supabase is required: there is no in-memory fallback.
  * Tables are defined in supabase/migrations/0001_init.sql. Rows use snake_case column names as in SQL.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { env, isMock, missingEnv } from "./env";
+import { env, missingEnv } from "./env";
 import { emitChange } from "./live";
 
 export type Row = Record<string, any>;
@@ -30,77 +30,6 @@ export interface Store {
   upsert<T = Row>(table: string, rows: Row | Row[], onConflict: string): Promise<T[]>;
   update<T = Row>(table: string, match: Row, patch: Row): Promise<T[]>;
   remove(table: string, match: Row): Promise<void>;
-}
-
-class MemoryStore implements Store {
-  private t = new Map<string, Row[]>();
-  private rows(table: string) {
-    if (!this.t.has(table)) this.t.set(table, []);
-    return this.t.get(table)!;
-  }
-  private filter(table: string, o: ListOpts = {}) {
-    let r = this.rows(table).filter((row) => {
-      for (const [k, v] of Object.entries(o.eq ?? {})) if (row[k] !== v) return false;
-      for (const [k, v] of Object.entries(o.neq ?? {})) if (row[k] === v) return false;
-      for (const [k, v] of Object.entries(o.in ?? {})) if (!v.includes(row[k])) return false;
-      if (o.search) {
-        const t = o.search.text.toLowerCase();
-        if (!o.search.columns.some((c) => JSON.stringify(row[c] ?? "").toLowerCase().includes(t))) return false;
-      }
-      return true;
-    });
-    if (o.order) {
-      const cmp = (a: Row, b: Row, c: { column: string; ascending?: boolean }) => (a[c.column] > b[c.column] ? 1 : a[c.column] < b[c.column] ? -1 : 0) * (c.ascending === false ? -1 : 1);
-      const { order, then } = o;
-      r = [...r].sort((a, b) => cmp(a, b, order) || (then ? cmp(a, b, then) : 0));
-    }
-    return r;
-  }
-  async list<T>(table: string, o: ListOpts = {}) {
-    let r = this.filter(table, o);
-    if (o.offset) r = r.slice(o.offset);
-    if (o.limit !== undefined) r = r.slice(0, o.limit);
-    const cols = o.columns && o.columns.trim() !== "*" ? o.columns.split(",").map((c) => c.trim()) : null; // same projection as the database
-    return r.map((x) => (cols ? Object.fromEntries(cols.filter((c) => c in x).map((c) => [c, x[c]])) : { ...x })) as T[];
-  }
-  async count(table: string, o: ListOpts = {}) {
-    return this.filter(table, o).length;
-  }
-  async get<T>(table: string, match: Row) {
-    const r = this.filter(table, { eq: match })[0];
-    return (r ? { ...r } : null) as T | null;
-  }
-  async insert<T>(table: string, rows: Row | Row[]) {
-    const arr = (Array.isArray(rows) ? rows : [rows]).map((r) => ({ ...r }));
-    if (table === "locks") for (const r of arr) if (this.rows(table).some((x) => x.key === r.key)) throw new Error(`duplicate key value violates unique constraint (locks.key=${r.key})`);
-    for (const r of arr) if (r.id === undefined && table.endsWith("_events")) r.id = crypto.randomUUID();
-    this.rows(table).push(...arr);
-    return arr as T[];
-  }
-  async upsert<T>(table: string, rows: Row | Row[], onConflict: string) {
-    const keys = onConflict.split(",").map((s) => s.trim());
-    const out: Row[] = [];
-    for (const r of Array.isArray(rows) ? rows : [rows]) {
-      const ex = this.rows(table).find((x) => keys.every((k) => x[k] === r[k]));
-      if (ex) {
-        Object.assign(ex, r);
-        out.push({ ...ex });
-      } else {
-        this.rows(table).push({ ...r });
-        out.push({ ...r });
-      }
-    }
-    return out as T[];
-  }
-  async update<T>(table: string, match: Row, patch: Row) {
-    const hit = this.filter(table, { eq: match });
-    hit.forEach((r) => Object.assign(r, patch));
-    return hit.map((x) => ({ ...x })) as T[];
-  }
-  async remove(table: string, match: Row) {
-    const hit = new Set(this.filter(table, { eq: match }));
-    this.t.set(table, this.rows(table).filter((r) => !hit.has(r)));
-  }
 }
 
 class SupabaseStore implements Store {
@@ -165,13 +94,9 @@ class EmittingStore implements Store {
 const g = globalThis as unknown as { __store?: Store };
 export function getStore(): Store {
   if (!g.__store) {
-    if (isMock("supabase")) {
-      g.__store = new EmittingStore(new MemoryStore());
-    } else {
-      const missing = missingEnv("supabase");
-      if (missing.length) throw new Error(`Supabase is not configured. Set: ${missing.join(", ")}`);
-      g.__store = new EmittingStore(new SupabaseStore(createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } })));
-    }
+    const missing = missingEnv("supabase");
+    if (missing.length) throw new Error(`Supabase is not configured. Set: ${missing.join(", ")}`);
+    g.__store = new EmittingStore(new SupabaseStore(createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } })));
   }
   return g.__store;
 }

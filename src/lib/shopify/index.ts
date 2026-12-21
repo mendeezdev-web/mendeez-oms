@@ -1,8 +1,8 @@
 /**
  * Shopify client (Admin GraphQL). Real mode needs SHOPIFY_STORE_DOMAIN, SHOPIFY_ADMIN_TOKEN, SHOPIFY_WEBHOOK_SECRET,
- * SHOPIFY_LOCATION_ID (+ optional SHOPIFY_API_VERSION). Otherwise runs on in-memory mock data (see ./mock-data.ts).
+ * SHOPIFY_LOCATION_ID (+ optional SHOPIFY_API_VERSION).
  */
-import { env, isMock, requireEnv } from "../env";
+import { env, requireEnv } from "../env";
 import { logEvent } from "../log";
 import { normalizeBarcode } from "../barcode";
 import type { ShopifyClient, ShopifyVariant } from "../contracts";
@@ -10,25 +10,17 @@ import type { Order, OrderItem } from "../types";
 import { gql, throwUserErrors, ShopifyError } from "./graphql";
 import { hmacSha256Base64, hmacSha256Base64Async, timingSafeEqual } from "./hmac";
 import { mapOrder, toGid, numericId } from "./map";
-import { MOCK_VARIANTS, mockState } from "./mock-data";
 
 export { mapOrder } from "./map";
-export { getMockRawOrders } from "./mock-data";
 
 const locationGid = () => toGid("Location", requireEnv("SHOPIFY_LOCATION_ID"));
 
 // ------------------------------------------------------------------ webhook verification
-function webhookSecret(): string | null {
-  const s = env("SHOPIFY_WEBHOOK_SECRET");
-  if (s) return s;
-  // No secret configured: only allowed in dev/mock, never in production.
-  if (process.env.NODE_ENV !== "production" || env("FORCE_MOCK") === "true") return null;
-  return "";
-}
+/** No secret configured => every webhook is rejected (never accepted unsigned). */
+const webhookSecret = () => env("SHOPIFY_WEBHOOK_SECRET") ?? "";
 
 function verifyWebhook(rawBody: string, hmacHeader: string | null): boolean {
   const secret = webhookSecret();
-  if (secret === null) return true; // dev/mock without secret
   if (!secret || !hmacHeader) return false;
   try {
     return timingSafeEqual(hmacSha256Base64(secret, rawBody), hmacHeader.trim());
@@ -40,7 +32,6 @@ function verifyWebhook(rawBody: string, hmacHeader: string | null): boolean {
 /** Web Crypto variant of verifyWebhook (same semantics). */
 export async function verifyWebhookAsync(rawBody: string, hmacHeader: string | null): Promise<boolean> {
   const secret = webhookSecret();
-  if (secret === null) return true;
   if (!secret || !hmacHeader) return false;
   try {
     return timingSafeEqual(await hmacSha256Base64Async(secret, rawBody), hmacHeader.trim());
@@ -79,7 +70,6 @@ const ORDER_FIELDS = `
 `;
 
 async function fetchOrdersSince(sinceIso: string): Promise<Order[]> {
-  if (isMock("shopify")) return [...mockState().orders.values()].map((o) => mapOrder(o));
   const out: Order[] = [];
   let cursor: string | null = null;
   const q = `updated_at:>='${new Date(sinceIso).toISOString()}'`;
@@ -112,16 +102,12 @@ async function enrichBarcodes(order: Order): Promise<Order> {
   if (!ids.length) return order;
   try {
     const map = new Map<string, { barcode?: string; sku?: string }>();
-    if (isMock("shopify")) {
-      for (const v of MOCK_VARIANTS) map.set(v.variantId, { barcode: v.barcode, sku: v.sku });
-    } else {
-      const data: any = await gql(
-        `query V($ids: [ID!]!) { nodes(ids: $ids) { ... on ProductVariant { id barcode sku } } }`,
-        { ids },
-        { costHint: 50 },
-      );
-      for (const n of data.nodes ?? []) if (n?.id) map.set(n.id, { barcode: n.barcode, sku: n.sku });
-    }
+    const data: any = await gql(
+      `query V($ids: [ID!]!) { nodes(ids: $ids) { ... on ProductVariant { id barcode sku } } }`,
+      { ids },
+      { costHint: 50 },
+    );
+    for (const n of data.nodes ?? []) if (n?.id) map.set(n.id, { barcode: n.barcode, sku: n.sku });
     return {
       ...order,
       items: order.items.map((i) => {
@@ -139,23 +125,6 @@ const UE = "userErrors { field message }";
 
 async function updateOrderItems(order: Order, items: OrderItem[]): Promise<void> {
   if (!items.length) throw new ShopifyError("Cannot remove every item from an order in Shopify; cancel the order instead.");
-
-  if (isMock("shopify")) {
-    const raw = mockState().orders.get(numericId(order.shopifyOrderId));
-    if (!raw) return; // order not from the mock set (e.g. user-created): nothing to edit
-    raw.line_items = items.map((i, idx) => ({
-      id: i.lineItemId ? Number(i.lineItemId) || i.lineItemId : 7900000000 + idx,
-      variant_id: i.variantId ? Number(numericId(i.variantId)) : null,
-      title: i.title,
-      variant_title: i.variantTitle ?? "",
-      sku: i.sku ?? i.barcode,
-      quantity: i.quantity,
-      current_quantity: i.quantity,
-      price: i.price.toFixed(2),
-    }));
-    raw.updated_at = new Date().toISOString();
-    return;
-  }
 
   const id = toGid("Order", numericId(order.shopifyOrderId));
   const begin: any = await gql(
@@ -215,11 +184,6 @@ async function updateOrderItems(order: Order, items: OrderItem[]): Promise<void>
 }
 
 async function cancelOrder(shopifyOrderId: string): Promise<void> {
-  if (isMock("shopify")) {
-    const raw = mockState().orders.get(numericId(shopifyOrderId));
-    if (raw) raw.cancelled_at = new Date().toISOString();
-    return;
-  }
   const r: any = await gql(
     `mutation($id: ID!) { orderCancel(orderId: $id, reason: OTHER, refund: false, restock: false, notifyCustomer: false, staffNote: "Cancelled from Mendeez OMS") { job { id } orderCancelUserErrors { field message code } } }`,
     { id: toGid("Order", numericId(shopifyOrderId)) },
@@ -250,24 +214,7 @@ const VARIANT_FIELDS = (withLevel: boolean) => `
   id barcode sku title product { title }
   inventoryItem { id ${withLevel ? `inventoryLevel(locationId: $loc) { quantities(names: ["available"]) { name quantity } }` : ""} }`;
 
-function mockVariant(v: (typeof MOCK_VARIANTS)[number]): ShopifyVariant {
-  return {
-    variantId: v.variantId,
-    inventoryItemId: v.inventoryItemId,
-    barcode: v.barcode,
-    sku: v.sku,
-    productTitle: `${v.productTitle} - ${v.variantTitle}`,
-    currentQty: mockState().inventory.get(v.inventoryItemId) ?? 0,
-  };
-}
-
 async function listVariantsPage(cursor?: string | null, pageSize = 100): Promise<VariantsPage> {
-  if (isMock("shopify")) {
-    const start = cursor ? Number(cursor) : 0;
-    const slice = MOCK_VARIANTS.slice(start, start + pageSize);
-    const end = start + slice.length;
-    return { variants: slice.map(mockVariant), endCursor: end < MOCK_VARIANTS.length ? String(end) : null, hasNextPage: end < MOCK_VARIANTS.length };
-  }
   const data: any = await gql(
     `query Variants($first: Int!, $cursor: String, $loc: ID!) {
        productVariants(first: $first, after: $cursor) {
@@ -305,17 +252,6 @@ async function setInventoryQuantities(updates: { inventoryItemId: string; quanti
   const dedup = new Map<string, number>();
   for (const u of updates) dedup.set(toGid("InventoryItem", numericId(u.inventoryItemId)), Math.max(0, Math.floor(Number(u.quantity) || 0)));
   const entries = [...dedup.entries()];
-
-  if (isMock("shopify")) {
-    const inv = mockState().inventory;
-    for (const [id, q] of entries) {
-      if (inv.has(id)) {
-        inv.set(id, q);
-        ok++;
-      } else failed.push({ inventoryItemId: id, error: "Inventory item not found" });
-    }
-    return { ok, failed };
-  }
 
   const loc = locationGid();
   for (let i = 0; i < entries.length; i += 100) {
@@ -377,10 +313,6 @@ async function setInventoryQuantities(updates: { inventoryItemId: string; quanti
 async function findVariantByBarcode(barcode: string): Promise<ShopifyVariant | null> {
   const want = normalizeBarcode(barcode);
   if (!want) return null;
-  if (isMock("shopify")) {
-    const v = MOCK_VARIANTS.find((x) => normalizeBarcode(x.barcode) === want || normalizeBarcode(x.sku) === want);
-    return v ? mockVariant(v) : null;
-  }
   const raw = String(barcode).trim();
   const candidates = new Set<string>([raw]);
   if (/^\d+$/.test(raw)) {

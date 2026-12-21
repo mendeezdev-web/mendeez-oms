@@ -4,11 +4,10 @@
  */
 import { DEFAULT_PARCEL_WEIGHT_KG } from "../config";
 import type { BookingResult, CourierClient } from "../contracts";
-import { env, isMock } from "../env";
+import { env } from "../env";
 import type { Order, TrackingEvent, TrackingInfo } from "../types";
 import { classifyStatusText, courierFetch, extractMessage } from "./http";
 import { MNP_CITIES } from "./mnp-cities";
-import { mockBook, mockCancel, mockTrack } from "./mock";
 
 // ===================== API SPEC (assumptions – verify against real docs) =====================
 const DEFAULT_BASE_URL = "https://mnpcourier.com/mycodapi";
@@ -88,7 +87,6 @@ export const mnp: CourierClient = {
     if (!order.address?.trim()) throw new Error("Missing address");
     if (!order.customerName?.trim()) throw new Error("Missing customer name");
     if (!/^03\d{9}$/.test(order.phone ?? "")) throw new Error("Phone must be 03xxxxxxxxx");
-    if (isMock("mnp")) return { trackingNumber: mockBook("mnp", order) };
     const res = await courierFetch<any>("mnp", base() + PATHS.book, { label: "M&P booking", creates: true, method: "POST", body: buildBookBody(order) });
     const r = first(res);
     const tn = parseTracking(r);
@@ -97,7 +95,6 @@ export const mnp: CourierClient = {
   },
 
   async cancel(trackingNumber: string): Promise<void> {
-    if (isMock("mnp")) return mockCancel("mnp", trackingNumber);
     const res = await courierFetch<any>("mnp", base() + PATHS.cancel, {
       label: "M&P cancel",
       method: "POST",
@@ -108,7 +105,6 @@ export const mnp: CourierClient = {
   },
 
   async track(trackingNumber: string): Promise<TrackingInfo> {
-    if (isMock("mnp")) return mockTrack("mnp", trackingNumber);
     // POST (credentials stay out of the URL) but read-only, so safe to retry.
     const res = await courierFetch<any>("mnp", base() + PATHS.track, {
       label: "M&P tracking",

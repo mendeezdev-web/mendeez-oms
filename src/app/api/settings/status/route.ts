@@ -1,5 +1,5 @@
 import { guard, json } from "@/lib/api";
-import { env, isMock, type ServiceName } from "@/lib/env";
+import { env, type ServiceName } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -15,14 +15,11 @@ const REQUIRED: Record<ServiceName, { label: string; vars: string[] }> = {
 export interface IntegrationStatus {
   service: ServiceName;
   label: string;
-  /** true => running on fake data */
-  mock: boolean;
   /** all required variables present */
   configured: boolean;
   missing: string[];
 }
 export interface StatusResponse {
-  forceMock: boolean;
   integrations: IntegrationStatus[];
   cronSecretSet: boolean;
 }
@@ -31,9 +28,9 @@ export async function GET() {
   return guard("system", async () => {
     const integrations: IntegrationStatus[] = (Object.keys(REQUIRED) as ServiceName[]).map((service) => {
       const missing = REQUIRED[service].vars.filter((k) => !env(k));
-      return { service, label: REQUIRED[service].label, mock: isMock(service), configured: missing.length === 0, missing };
+      return { service, label: REQUIRED[service].label, configured: missing.length === 0, missing };
     });
-    const res: StatusResponse = { forceMock: env("FORCE_MOCK") === "true", integrations, cronSecretSet: !!env("CRON_SECRET") };
+    const res: StatusResponse = { integrations, cronSecretSet: !!env("CRON_SECRET") };
     return json(res);
   });
 }

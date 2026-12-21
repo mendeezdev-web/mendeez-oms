@@ -4,12 +4,11 @@
  */
 import { DEFAULT_PARCEL_WEIGHT_KG } from "../config";
 import type { BookingResult, CourierClient } from "../contracts";
-import { env, isMock } from "../env";
+import { env } from "../env";
 import { isValidPhone } from "../phone";
 import type { Order, TrackingEvent, TrackingInfo } from "../types";
 import { findCityMatch } from "./cities";
 import { classifyStatusText, CourierUncertainError, courierFetch, extractMessage } from "./http";
-import { mockBook, mockCancel, mockTrack } from "./mock";
 
 // ===================== API SPEC (assumptions – verify against real docs) =====================
 const DEFAULT_BASE_URL = "https://api.postex.pk/services/integration/api";
@@ -85,13 +84,6 @@ function toIso(v: unknown): string {
 }
 // ============================================================================================
 
-/** Realistic subset of PostEx's list for mock/demo. */
-export const MOCK_POSTEX_CITIES = [
-  "Karachi", "Lahore", "Islamabad", "Rawalpindi", "Faisalabad", "Multan", "Peshawar", "Quetta", "Hyderabad", "Sialkot",
-  "Gujranwala", "Gujrat", "Sargodha", "Bahawalpur", "Sukkur", "Larkana", "Mardan", "Abbottabad", "Sheikhupura", "Jhelum",
-  "Rahim Yar Khan", "Sahiwal", "Okara", "Dera Ghazi Khan", "Mirpur Khas", "Nawabshah", "Kasur", "Mingora", "Muzaffarabad",
-  "Wah Cantt", "Chiniot", "Hafizabad", "Sadiqabad", "Burewala", "Jacobabad", "Khuzdar", "Attock", "Jhang", "Kohat", "Bannu",
-];
 
 const CITY_TTL_MS = 30 * 60 * 1000;
 const g = globalThis as unknown as { __postexCities?: { at: number; list: string[] } };
@@ -104,7 +96,6 @@ function authHeaders() {
 }
 
 async function listCities(): Promise<string[]> {
-  if (isMock("postex")) return MOCK_POSTEX_CITIES;
   const cached = g.__postexCities;
   if (cached && Date.now() - cached.at < CITY_TTL_MS) return cached.list;
   try {
@@ -140,7 +131,6 @@ export const postex: CourierClient = {
 
   async book(order: Order): Promise<BookingResult> {
     const city = validate(order, await listCities());
-    if (isMock("postex")) return { trackingNumber: mockBook("postex", order) };
     const body = buildCreateBody(order, city);
     const pickup = env("POSTEX_PICKUP_ADDRESS_CODE");
     const res = await courierFetch<any>("postex", base() + PATHS.create, {
@@ -158,7 +148,6 @@ export const postex: CourierClient = {
   },
 
   async cancel(trackingNumber: string): Promise<void> {
-    if (isMock("postex")) return mockCancel("postex", trackingNumber);
     const res = await courierFetch<any>("postex", base() + PATHS.cancel, {
       label: "PostEx cancel",
       method: "PUT",
@@ -170,7 +159,6 @@ export const postex: CourierClient = {
   },
 
   async track(trackingNumber: string): Promise<TrackingInfo> {
-    if (isMock("postex")) return mockTrack("postex", trackingNumber);
     const res = await courierFetch<any>("postex", base() + PATHS.track(trackingNumber), {
       label: "PostEx tracking",
       headers: authHeaders(),

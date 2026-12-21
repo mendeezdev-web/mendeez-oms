@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { fail } from "@/lib/api";
 import { isResponse, requirePermission } from "@/lib/auth/guard";
 import { can } from "@/lib/auth/permissions";
-import { env, isMock } from "@/lib/env";
+import { env } from "@/lib/env";
 import { LIVE_PERMISSION, LIVE_TABLES, onChange, type LiveEvent, type LiveTable } from "@/lib/live";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
 
       // Cross-instance changes straight from the database (Supabase Realtime, server-side, service role).
       let channelCleanup = () => {};
-      if (!isMock("supabase")) {
+      {
         const sb = createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
         let ch = sb.channel(`live-${crypto.randomUUID()}`);
         for (const t of tables) {

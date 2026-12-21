@@ -11,9 +11,6 @@ GTECH's API documentation has **not** been provided. Everything below is a guess
 | `GTECH_API_KEY` | sent as `Authorization: Bearer <key>` by default |
 | `GTECH_AUTH_HEADER` (optional) | different header name, e.g. `X-API-Key` (then no scheme is added) |
 | `GTECH_AUTH_SCHEME` (optional) | e.g. `Token`, or empty string for a raw key |
-| `GTECH_MOCK_FAIL_LOCATION` (mock only) | location code whose stock call should fail — to demo the "sync must stop" rule |
-
-Mock mode (missing creds or `FORCE_MOCK=true`) uses `mock-data.ts`; no network.
 
 ## Assumed endpoints
 | Purpose | Request | Response |
