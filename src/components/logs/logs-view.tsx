@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, AlertTriangle, ChevronDown, ChevronRight, RefreshCw, ScrollText } from "lucide-react";
+import { AlertCircle, AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, ScrollText } from "lucide-react";
 import { useLive } from "@/hooks/use-live";
 import { api } from "@/lib/fetcher";
 import { PageHeader } from "@/components/app/app-shell";
@@ -16,7 +16,7 @@ import type { LogRow } from "@/app/api/logs/route";
 
 const LEVELS = ["all", "error", "warn", "info"] as const;
 const SOURCES = ["all", "shopify", "gtech", "postex", "mnp", "oms", "sync", "webhook", "system"] as const;
-const LIMITS = [100, 200, 500, 1000];
+const LIMITS = [50, 100, 200, 500];
 /** Safety net while Live is on: new entries are pushed over /api/live. */
 const FALLBACK_MS = 60_000;
 
@@ -39,13 +39,21 @@ export function LogsView() {
   const [source, setSource] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
-  const [limit, setLimit] = useState(200);
+  const [limit, setLimit] = useState(100); // rows per page
+  const [pageState, setPageState] = useState({ key: "", page: 1 });
   const [auto, setAuto] = useState(true); // "Live" toggle
   const [logs, setLogs] = useState<LogRow[] | null>(null);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const seq = useRef(0);
+
+  // The page resets to 1 whenever the filters, search or page size change.
+  const viewKey = `${level}|${source}|${q}|${limit}`;
+  const page = pageState.key === viewKey ? pageState.page : 1;
+  const setPage = (p: number) => setPageState({ key: viewKey, page: p });
+  const pageCount = Math.max(1, Math.ceil(total / limit));
 
   // debounce search box
   useEffect(() => {
@@ -57,11 +65,12 @@ export function LogsView() {
     const my = ++seq.current;
     if (!silent) setLoading(true);
     try {
-      const params = new URLSearchParams({ level, source, limit: String(limit) });
+      const params = new URLSearchParams({ level, source, limit: String(limit), offset: String((page - 1) * limit) });
       if (q) params.set("q", q);
-      const res = await api<{ logs: LogRow[] }>(`/api/logs?${params}`);
+      const res = await api<{ logs: LogRow[]; total: number }>(`/api/logs?${params}`);
       if (my === seq.current) {
         setLogs(res.logs);
+        setTotal(res.total ?? res.logs.length);
         setError(null);
       }
     } catch (e) {
@@ -69,7 +78,7 @@ export function LogsView() {
     } finally {
       if (my === seq.current) setLoading(false);
     }
-  }, [level, source, q, limit]);
+  }, [level, source, q, limit, page]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -79,14 +88,15 @@ export function LogsView() {
   useEffect(() => {
     if (!auto) return;
     const t = setInterval(() => {
-      if (!document.hidden) void load(true);
+      if (!document.hidden && page === 1) void load(true);
     }, FALLBACK_MS);
     return () => clearInterval(t);
-  }, [auto, load]);
+  }, [auto, load, page]);
 
   // Live: refetch silently whenever a log line is written (no spinner, rows stay put). Off = no background refetching at all.
+  // On page 2 and later nothing refreshes by itself: new entries would shift the rows you are reading.
   const liveState = useLive(["system_logs"], () => {
-    if (auto) void load(true);
+    if (auto && page === 1) void load(true);
   });
 
   const toggle = (id: string) =>
@@ -121,10 +131,10 @@ export function LogsView() {
             </option>
           ))}
         </select>
-        <select className={selectCls} value={limit} onChange={(e) => setLimit(Number(e.target.value))} aria-label="Row limit">
+        <select className={selectCls} value={limit} onChange={(e) => setLimit(Number(e.target.value))} aria-label="Rows per page">
           {LIMITS.map((l) => (
             <option key={l} value={l}>
-              Last {l}
+              {l} per page
             </option>
           ))}
         </select>
@@ -198,7 +208,24 @@ export function LogsView() {
           </TableBody>
         </Table>
       </div>
-      {logs && logs.length > 0 && <p className="text-xs text-muted-foreground">Showing {logs.length} newest entries.</p>}
+      {logs && total > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          <span>
+            Showing {(page - 1) * limit + 1}–{(page - 1) * limit + logs.length} of {total}, newest first
+          </span>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" aria-label="Previous page" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>
+              <ChevronLeft /> Previous
+            </Button>
+            <span className="tabular-nums">
+              Page {page} of {pageCount}
+            </span>
+            <Button variant="outline" size="sm" aria-label="Next page" disabled={page >= pageCount || loading} onClick={() => setPage(page + 1)}>
+              Next <ChevronRight />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
     </>
   );

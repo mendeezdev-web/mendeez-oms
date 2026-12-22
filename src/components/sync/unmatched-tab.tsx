@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { api } from "@/lib/fetcher";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -9,12 +10,13 @@ import type { UnmatchedReport } from "@/lib/sync/types";
 import { redirectOn401 } from "@/components/orders/handle-auth";
 import { errText, fmtDate, fmtNum } from "./format";
 
-const MAX_ROWS = 500;
+const PAGE_SIZE = 50;
 
 export function UnmatchedTab({ refreshKey }: { refreshKey: number }) {
   const [data, setData] = useState<UnmatchedReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [pageState, setPageState] = useState({ key: "", page: 1 });
 
   useEffect(() => {
     let alive = true;
@@ -29,6 +31,12 @@ export function UnmatchedTab({ refreshKey }: { refreshKey: number }) {
     const t = q.trim().toLowerCase();
     return t ? data.items.filter((i) => i.barcode.toLowerCase().includes(t)) : data.items;
   }, [data, q]);
+
+  // Page resets to 1 when the search changes.
+  const page = pageState.key === q ? pageState.page : 1;
+  const setPage = (p: number) => setPageState({ key: q, page: p });
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const from = (page - 1) * PAGE_SIZE;
 
   if (error) return <p className="py-6 text-sm text-destructive">Could not load report: {error}</p>;
   if (!data) return <Skeleton className="h-48 w-full" />;
@@ -53,7 +61,7 @@ export function UnmatchedTab({ refreshKey }: { refreshKey: number }) {
               <TableRow><TableHead>GTECH barcode</TableHead><TableHead className="text-right">GTECH stock (all locations)</TableHead></TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.slice(0, MAX_ROWS).map((i) => (
+              {filtered.slice(from, from + PAGE_SIZE).map((i) => (
                 <TableRow key={i.barcode}>
                   <TableCell className="font-mono text-xs">{i.barcode}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmtNum(i.quantity)}</TableCell>
@@ -61,7 +69,22 @@ export function UnmatchedTab({ refreshKey }: { refreshKey: number }) {
               ))}
             </TableBody>
           </Table>
-          {filtered.length > MAX_ROWS && <p className="border-t p-2 text-center text-xs text-muted-foreground">Showing first {MAX_ROWS} of {fmtNum(filtered.length)} – refine the search to narrow down.</p>}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t p-2 text-sm text-muted-foreground">
+            <span>
+              Showing {fmtNum(from + 1)}–{fmtNum(Math.min(from + PAGE_SIZE, filtered.length))} of {fmtNum(filtered.length)}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                <ChevronLeft /> Previous
+              </Button>
+              <span className="tabular-nums">
+                Page {page} of {pageCount}
+              </span>
+              <Button variant="outline" size="sm" aria-label="Next page" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
+                Next <ChevronRight />
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </div>
