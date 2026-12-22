@@ -14,7 +14,7 @@ import { classifyStatusText, CourierUncertainError, courierFetch, extractMessage
 const DEFAULT_BASE_URL = "https://api.postex.pk/services/integration/api";
 const AUTH_HEADER = "token";
 const PATHS = {
-  cities: "/order/v1/get-operational-city", // GET  -> { statusCode, dist: [{ operationalCityName, isDeliveryCity, ... }] }
+  cities: "/order/v1/get-operational-city", // GET  -> [{ operationalCityName, countryName, isPickupCity, isDeliveryCity }] (plain array, verified)
   create: "/order/v3/create-order", // POST -> { statusCode:"200", statusMessage, dist:{ trackingNumber, orderStatus } }
   cancel: "/order/v1/cancel-order", // PUT  body { trackingNumber } -> { statusCode, statusMessage }
   track: (tn: string) => `/order/v1/track-order/${encodeURIComponent(tn)}`, // GET -> { dist:{ transactionStatusHistory:[...] } }
@@ -100,7 +100,8 @@ async function listCities(): Promise<string[]> {
   if (cached && Date.now() - cached.at < CITY_TTL_MS) return cached.list;
   try {
     const res = await courierFetch<any>("postex", base() + PATHS.cities, { label: "PostEx city list", headers: authHeaders(), retry: true });
-    const rows: any[] = res?.dist ?? res?.data ?? [];
+    // Real response (verified): a plain array of { operationalCityName, countryName, isPickupCity, isDeliveryCity }.
+    const rows: any[] = Array.isArray(res) ? res : (res?.dist ?? res?.data ?? []);
     const list = rows
       .filter((r) => r?.isDeliveryCity !== false && r?.isDeliveryCity !== "No")
       .map((r) => String(r.operationalCityName ?? r.cityName ?? r.name ?? "").trim())

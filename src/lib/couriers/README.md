@@ -12,7 +12,7 @@ PostEx: `POSTEX_API_TOKEN`, `POSTEX_BASE_URL` (default `https://api.postex.pk/se
 M&P: `MNP_USERNAME`, `MNP_PASSWORD`, `MNP_BASE_URL` (default `https://mnpcourier.com/mycodapi`).
 ## Assumptions to verify against the real docs (all isolated in the "API SPEC" block of each file)
 PostEx (auth header `token`):
-- `GET /order/v1/get-operational-city` -> `{ dist: [{ operationalCityName, isDeliveryCity }] }` (cached 30 min in memory, stale copy served on failure)
+- `GET /order/v1/get-operational-city` -> a plain array `[{ operationalCityName, countryName, isPickupCity, isDeliveryCity }]` (verified; 924 cities; a `{dist|data: [...]}` wrapper is also accepted) (cached 30 min in memory, stale copy served on failure)
 - `POST /order/v3/create-order` body `cityName, customerName, customerPhone, deliveryAddress, invoiceDivision:1, invoicePayment (COD or "0"), items, orderDetail, orderRefNumber, orderType:"Normal", transactionNotes, weight` -> `{ statusCode:"200", dist:{ trackingNumber } }`
 - `PUT /order/v1/cancel-order` body `{ trackingNumber }`
 - `GET /order/v1/track-order/{tn}` -> `dist.transactionStatusHistory[{ transactionStatusMessage, transactionStatusMessageCode, modifiedDatetime }]`; code map in `STATUS_CODE_MAP` (0001 booked, 0003/0004/0008/0013 in transit, 0005 delivered, 0002/0006/0007 returned) with text fallback.

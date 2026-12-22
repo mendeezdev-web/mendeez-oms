@@ -1,13 +1,22 @@
-# GTECH client — assumed API (to be replaced when the real docs arrive)
+# GTECH client
 
-GTECH's API documentation has **not** been provided. Everything below is a guess, isolated at the top of `http.ts`
-(`ENDPOINTS`, `authHeaders`, `buildStockQuery`, `parseStockPage`, `buildCreateOrderBody`, `buildCourierBody`,
+**Stock is verified** (below). The **order** endpoints are still assumed until GTECH's order API docs arrive.
+
+## Stock (verified, via the Mendeez Cloudflare relay)
+`GET {GTECH_STOCK_BASE_URL}/gtech-balance?api=<GTECH_API_KEY>&Location=<code>` (capital `L`, one location per call, no paging, allow 60 s; calls took 9-21 s).
+Response: a plain list `[{"barcode":"0000182","location":"00100010019","balanceQty":1.00}]`. `balanceQty` is available stock with holds already subtracted and **can be negative**. Barcodes stay text (leading zeros). The key is in the address, so it is redacted from every error and log message. The relay is a Cloudflare Worker, not GTECH's own server: if it changes, stock stops.
+
+# Assumed order API (to be replaced when the real docs arrive)
+
+Everything below about orders is a guess, isolated at the top of `http.ts`
+(`ENDPOINTS`, `authHeaders`, `buildCreateOrderBody`, `buildCourierBody`,
 `buildStatusBody`, `parseOrderId`). `index.ts` and the OMS never need to change.
 
 ## Config (env)
 | Var | Meaning |
 |---|---|
-| `GTECH_BASE_URL` | e.g. `https://gtech.example.com` (no trailing slash needed) |
+| `GTECH_STOCK_BASE_URL` | the relay's base address, used for stock |
+| `GTECH_BASE_URL` | GTECH's own base address, used for order calls (no trailing slash needed) |
 | `GTECH_API_KEY` | sent as `Authorization: Bearer <key>` by default |
 | `GTECH_AUTH_HEADER` (optional) | different header name, e.g. `X-API-Key` (then no scheme is added) |
 | `GTECH_AUTH_SCHEME` (optional) | e.g. `Token`, or empty string for a raw key |
@@ -15,7 +24,6 @@ GTECH's API documentation has **not** been provided. Everything below is a guess
 ## Assumed endpoints
 | Purpose | Request | Response |
 |---|---|---|
-| Stock for one location | `GET /api/stock?location=<code>&page=<n>&pageSize=500` | `[{barcode, quantity}]` or `{data\|items\|results\|rows\|stock: [...]}`; field aliases accepted: `barcode/Barcode/itemBarcode/item_barcode`, `quantity/qty/stock/available/balance`. Paging stops on `totalPages`, `hasMore`, or a short/empty page. Same page returned twice ⇒ error. |
 | Create order (+ hold) | `POST /api/orders` | JSON containing the order id (`id/orderId/order_id/data.id`) |
 | Attach courier | `PATCH /api/orders/{id}/courier` body `{courier, trackingNumber}` | any 2xx |
 | Update status | `PATCH /api/orders/{id}/status` body `{status}` (`cancelled\|dispatched\|delivered\|returned`) | any 2xx |

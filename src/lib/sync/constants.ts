@@ -11,8 +11,11 @@ export const MAX_BATCHES_PER_SLICE = 12;
 export const SLICE_TIME_BUDGET_MS = 25_000;
 /** Abort a run when this many batches in a row fail completely (Shopify unreachable / auth broken). */
 export const MAX_CONSECUTIVE_BATCH_FAILURES = 3;
-/** GTECH locations loaded in parallel. */
-export const GTECH_LOCATION_CONCURRENCY = 3;
+/**
+ * GTECH locations loaded at once. MUST stay 1: the stock relay times out (HTTP 504) when several locations are requested together;
+ * one at a time all 10 load (about 10-16 s each, ~2 minutes in total).
+ */
+export const GTECH_LOCATION_CONCURRENCY = 1;
 /** A 'running' run with no progress for this long is considered abandoned. */
 export const STALE_RUN_MS = 20 * 60_000;
 /** While one invocation works on a run, others back off for this long (the commit is also compare-and-set). */
