@@ -393,6 +393,11 @@ function DetailsSection({ order, editable: stageEditable, onSaved, dirtyRegistry
             <AlertTriangle className="size-3.5" /> No city — couriers will reject this order until one is picked.
           </p>
         )}
+        {!city && order.shopifyCity && (
+          <p className="text-xs text-muted-foreground">
+            Typed in Shopify: <span dir="auto" className="font-medium text-foreground">{order.shopifyCity}</span>
+          </p>
+        )}
       </Field>
 
       <div className="grid gap-3 sm:grid-cols-2">

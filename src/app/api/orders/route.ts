@@ -1,5 +1,6 @@
 import { fail, guard, json } from "@/lib/api";
 import { countByStage, listOrders, ORDER_FILTER_KEYS, type OrderFilterKey } from "@/lib/oms/repo";
+import { withTypedCities } from "@/lib/oms/typed-city";
 import { STAGES, type OrdersListResponse, type Stage } from "@/lib/types";
 
 export async function GET(req: Request) {
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
     }
 
     const [{ orders, total }, counts] = await Promise.all([listOrders({ stage, q, limit, offset, filters }), countByStage(q)]);
-    const body: OrdersListResponse = { orders, total, counts };
+    const body: OrdersListResponse = { orders: await withTypedCities(orders), total, counts };
     return json(body);
   });
 }

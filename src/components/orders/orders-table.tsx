@@ -203,6 +203,16 @@ function SkeletonRow({ cols }: { cols: number }) {
   );
 }
 
+/** Shows what the customer typed in Shopify, so the team knows which city to pick. */
+function MissingCity({ typed }: { typed?: string }) {
+  return (
+    <Badge variant="outline" title={typed} className="max-w-56 border-amber-400 text-amber-800 dark:border-amber-500/60 dark:text-amber-300">
+      <AlertTriangle />
+      <span dir="auto" className="truncate">{typed ? `Shopify: ${typed}` : "No city"}</span>
+    </Badge>
+  );
+}
+
 function OrderRow({
   order: o,
   showStage,
@@ -301,18 +311,12 @@ function OrderRow({
         {editable ? (
           <div className="flex items-center gap-1.5">
             <CityCombobox compact value={o.city} onChange={(c) => onCityChange(o, c)} />
-            {missingCity && (
-              <Badge variant="outline" className="border-amber-400 text-amber-800 dark:border-amber-500/60 dark:text-amber-300">
-                <AlertTriangle /> No city
-              </Badge>
-            )}
+            {missingCity && <MissingCity typed={o.shopifyCity} />}
           </div>
         ) : o.city ? (
           <span>{o.city}</span>
         ) : (
-          <Badge variant="outline" className="border-amber-400 text-amber-800 dark:border-amber-500/60 dark:text-amber-300">
-            <AlertTriangle /> No city
-          </Badge>
+          <MissingCity typed={o.shopifyCity} />
         )}
       </TableCell>
 

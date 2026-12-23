@@ -2,6 +2,7 @@ import { fail, guard, json } from "@/lib/api";
 import { isResponse, requirePermission } from "@/lib/auth/guard";
 import { EditError, patchOrder } from "@/lib/oms/edit";
 import { getOrder, listEvents } from "@/lib/oms/repo";
+import { withTypedCities } from "@/lib/oms/typed-city";
 import type { OrderPatch } from "@/lib/types";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -11,7 +12,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     const { id } = await params;
     const order = await getOrder(decodeURIComponent(id).replace(/^#/, ""));
     if (!order) return fail(`Order ${id} not found`, 404);
-    return json({ order, events: await listEvents(order.id) });
+    return json({ order: (await withTypedCities([order]))[0], events: await listEvents(order.id) });
   });
 }
 

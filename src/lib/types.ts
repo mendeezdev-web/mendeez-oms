@@ -60,6 +60,8 @@ export interface Order {
   address: string;
   /** Must match the courier city list exactly. Empty string = missing (highlight). */
   city: string;
+  /** City as typed in Shopify. Read for display when `city` is blank; never saved. */
+  shopifyCity?: string;
   items: OrderItem[];
   discount: number;
   shipping: number;
