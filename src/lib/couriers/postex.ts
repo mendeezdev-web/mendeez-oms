@@ -2,6 +2,7 @@
  * PostEx integration. ALL endpoint paths, payload shapes and status mapping live in the
  * "API SPEC" block below so they are easy to fix once the client supplies the real docs.
  */
+import { assertLiveActions } from "../live-actions";
 import { DEFAULT_PARCEL_WEIGHT_KG } from "../config";
 import type { BookingResult, CourierClient } from "../contracts";
 import { env } from "../env";
@@ -131,6 +132,7 @@ export const postex: CourierClient = {
   listCities,
 
   async book(order: Order): Promise<BookingResult> {
+    await assertLiveActions();
     const city = validate(order, await listCities());
     const body = buildCreateBody(order, city);
     const pickup = env("POSTEX_PICKUP_ADDRESS_CODE");
@@ -149,6 +151,7 @@ export const postex: CourierClient = {
   },
 
   async cancel(trackingNumber: string): Promise<void> {
+    await assertLiveActions();
     const res = await courierFetch<any>("postex", base() + PATHS.cancel, {
       label: "PostEx cancel",
       method: "PUT",
@@ -160,6 +163,7 @@ export const postex: CourierClient = {
   },
 
   async track(trackingNumber: string): Promise<TrackingInfo> {
+    await assertLiveActions();
     const res = await courierFetch<any>("postex", base() + PATHS.track(trackingNumber), {
       label: "PostEx tracking",
       headers: authHeaders(),

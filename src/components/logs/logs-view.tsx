@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import type { LogRow } from "@/app/api/logs/route";
 
 const LEVELS = ["all", "error", "warn", "info"] as const;
-const SOURCES = ["all", "shopify", "gtech", "postex", "mnp", "oms", "sync", "webhook", "system"] as const;
+const SOURCES = ["all", "shopify", "gtech", "postex", "oms", "sync", "webhook", "system"] as const;
 const LIMITS = [50, 100, 200, 500];
 /** Safety net while Live is on: new entries are pushed over /api/live. */
 const FALLBACK_MS = 60_000;

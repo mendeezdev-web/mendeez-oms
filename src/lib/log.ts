@@ -1,7 +1,7 @@
 /** Persistent error/info log visible on the Logs page. Never throws. */
 import { getStore } from "./store";
 
-export type LogSource = "shopify" | "gtech" | "postex" | "mnp" | "oms" | "sync" | "webhook" | "system";
+export type LogSource = "shopify" | "gtech" | "postex" | "oms" | "sync" | "webhook" | "system";
 export async function logEvent(level: "info" | "warn" | "error", source: LogSource, message: string, meta?: Record<string, unknown>) {
   try {
     await getStore().insert("system_logs", {

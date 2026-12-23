@@ -27,8 +27,8 @@ export const STAGE_LABELS: Record<Stage, string> = {
   cancelled: "Cancelled",
 };
 
-export type CourierId = "postex" | "mnp";
-export const COURIER_LABELS: Record<CourierId, string> = { postex: "PostEx", mnp: "M&P" };
+export type CourierId = "postex";
+export const COURIER_LABELS: Record<CourierId, string> = { postex: "PostEx" };
 
 export type PaymentMethod = "COD" | "Prepaid";
 

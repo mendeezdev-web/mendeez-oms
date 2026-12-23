@@ -52,7 +52,6 @@ Set as environment variables on your host in production (see DEPLOY.md), or in `
 | `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_ADMIN_TOKEN`, `SHOPIFY_WEBHOOK_SECRET`, `SHOPIFY_LOCATION_ID` | Shopify | yes | `SHOPIFY_API_VERSION` optional |
 | `GTECH_BASE_URL`, `GTECH_API_KEY` | GTECH | yes | |
 | `POSTEX_API_TOKEN` | PostEx | yes | `POSTEX_BASE_URL`, `POSTEX_PICKUP_ADDRESS_CODE` optional |
-| `MNP_USERNAME`, `MNP_PASSWORD` | M&P | yes | `MNP_BASE_URL` optional |
 | `CRON_SECRET` | cron | yes (prod) | Bearer token required by `/api/cron/*` |
 | `CLIENT_IP_HEADER` | auth | no | Host-set header with the real client address, for the per-network sign-in limit |
 
@@ -60,7 +59,7 @@ Credentials never reach the browser: they are only read in server route handlers
 
 ## How to add a courier
 1. Add the id to `CourierId` and `COURIER_LABELS` in `src/lib/types.ts`, and to `COURIERS` in `src/lib/config.ts`.
-2. Create `src/lib/couriers/<name>.ts` exporting a `CourierClient` (book / cancel / track / listCities) — copy `mnp.ts`.
+2. Create `src/lib/couriers/<name>.ts` exporting a `CourierClient` (book / cancel / track / listCities) — copy `postex.ts`.
 3. Register it with one line in `src/lib/couriers/registry.ts`.
 4. Add its credential names to `REQUIRED` in `src/lib/env.ts` (so the missing-credentials check covers it) and to `.env.example`; mirror the names in `src/app/api/settings/status/route.ts` so it shows on the Integrations tab.
 More detail: `src/lib/couriers/README.md`.

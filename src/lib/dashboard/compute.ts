@@ -22,7 +22,7 @@ function toLite(r: Row): Lite {
     stage,
     total: Number(r.total ?? 0) || 0,
     payment: r.payment === "Prepaid" ? "Prepaid" : "COD",
-    courier: r.courier === "postex" || r.courier === "mnp" ? r.courier : null,
+    courier: r.courier === "postex" ? r.courier : null,
     city: String(r.city ?? "").trim(),
     hasError: !!(r.last_error && String(r.last_error).trim()),
     created: r.created_at ? Date.parse(r.created_at) : NaN,
@@ -68,7 +68,7 @@ export function buildDashboard(rows: Row[], lastSync: DashboardSync | null, days
   const prevFirstKey = dayKey(now - (2 * days - 1) * DAY);
 
   const payment: Record<PaymentMethod, CountValue> = { COD: emptyCV(), Prepaid: emptyCV() };
-  const courier: Record<CourierId | "none", CountValue> = { postex: emptyCV(), mnp: emptyCV(), none: emptyCV() };
+  const courier: Record<CourierId | "none", CountValue> = { postex: emptyCV(), none: emptyCV() };
   const previous = { orders: 0, revenue: 0 };
   let periodOrders = 0;
   let periodRevenue = 0;
@@ -133,7 +133,7 @@ export function buildDashboard(rows: Row[], lastSync: DashboardSync | null, days
     periodRevenue: round2(periodRevenue),
     previous: { orders: previous.orders, revenue: round2(previous.revenue) },
     payment: { COD: roundCV(payment.COD), Prepaid: roundCV(payment.Prepaid) },
-    courier: { postex: roundCV(courier.postex), mnp: roundCV(courier.mnp), none: roundCV(courier.none) },
+    courier: { postex: roundCV(courier.postex), none: roundCV(courier.none) },
     attention,
     deliveredRate: dr ? delivered / dr : null,
     returnRate: dr ? returned / dr : null,

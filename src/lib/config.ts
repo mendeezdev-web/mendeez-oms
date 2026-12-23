@@ -24,7 +24,7 @@ export const DEFAULT_LOCATIONS: GtechLocation[] = [
 export const ECOMMERCE_LOCATION_CODE = "00100010019";
 export const DEFAULT_PARCEL_WEIGHT_KG = 0.5;
 export const SYNC_BUFFER_UNITS = 1;
-export const COURIERS: CourierId[] = ["postex", "mnp"];
+export const COURIERS: CourierId[] = ["postex"];
 
 /**
  * Defaults for the three open questions in the requirements doc. All are runtime-editable in Settings

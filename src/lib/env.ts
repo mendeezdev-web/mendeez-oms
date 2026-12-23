@@ -1,11 +1,10 @@
 /** Server-only env access. Never import from client components. */
-export type ServiceName = "shopify" | "gtech" | "postex" | "mnp" | "supabase";
+export type ServiceName = "shopify" | "gtech" | "postex" | "supabase";
 
 const REQUIRED: Record<ServiceName, string[]> = {
   shopify: ["SHOPIFY_STORE_DOMAIN", "SHOPIFY_ADMIN_TOKEN", "SHOPIFY_WEBHOOK_SECRET", "SHOPIFY_LOCATION_ID"],
   gtech: ["GTECH_BASE_URL", "GTECH_STOCK_BASE_URL", "GTECH_API_KEY"],
   postex: ["POSTEX_API_TOKEN"],
-  mnp: ["MNP_USERNAME", "MNP_PASSWORD"],
   supabase: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
 };
 

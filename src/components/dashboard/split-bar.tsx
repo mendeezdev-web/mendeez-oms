@@ -119,12 +119,11 @@ export function PaymentMixCard({ data }: { data: DashboardData }) {
 export function CourierSplitCard({ data }: { data: DashboardData }) {
   const parts: Part[] = [
     { key: "postex", label: "PostEx", count: data.courier.postex.count, value: data.courier.postex.value, color: "var(--chart-1)" },
-    { key: "mnp", label: "M&P", count: data.courier.mnp.count, value: data.courier.mnp.value, color: "var(--chart-2)" },
     { key: "none", label: "Not booked", count: data.courier.none.count, value: data.courier.none.value, color: "var(--viz-axis)" },
   ];
   const total = parts.reduce((s, p) => s + p.count, 0);
-  const booked = parts[0].count + parts[1].count;
-  const description = total === 0 ? `No orders in the last ${data.days} days` : `${fmtPct(booked, total)} booked with a courier · ${fmtInt(parts[2].count)} not yet booked`;
+  const booked = parts[0].count;
+  const description = total === 0 ? `No orders in the last ${data.days} days` : `${fmtPct(booked, total)} booked with a courier · ${fmtInt(parts[1].count)} not yet booked`;
   return (
     <ChartPanel title="Courier split" description={description} columns={COLUMNS("Courier")} rows={tableRows(parts)}>
       <SegmentedBar parts={parts} unit="order" />

@@ -9,6 +9,7 @@
  *                        then commits cursor + counters (compare-and-set on the cursor so concurrent invocations
  *                        never double count). Callers loop until `done`.
  */
+import { assertLiveActions } from "@/lib/live-actions";
 import { shopify } from "@/lib/shopify";
 import { SYNC_BUFFER_UNITS } from "@/lib/config";
 import { logEvent } from "@/lib/log";
@@ -28,6 +29,7 @@ type Trigger = Exclude<SyncSummary["trigger"], "dry_run">;
 
 /** Start a new run, or return the fresh running one. Stale running runs are marked failed first. */
 export async function startOrResumeRun(trigger: Trigger): Promise<{ run: RunRow; resumed: boolean }> {
+  await assertLiveActions();
   // check-then-create must not interleave (cron tick + manual click): only one caller decides at a time
   const r = await withLock("sync:start", 30_000, () => startOrResumeUnlocked(trigger), 10_000);
   if (r.busy) throw new Error("Another sync is starting right now. Try again in a few seconds.");

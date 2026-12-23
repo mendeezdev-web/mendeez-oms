@@ -2,6 +2,7 @@
  * Shopify client (Admin GraphQL). Real mode needs SHOPIFY_STORE_DOMAIN, SHOPIFY_ADMIN_TOKEN, SHOPIFY_WEBHOOK_SECRET,
  * SHOPIFY_LOCATION_ID (+ optional SHOPIFY_API_VERSION).
  */
+import { assertLiveActions } from "../live-actions";
 import { env, requireEnv } from "../env";
 import { logEvent } from "../log";
 import { normalizeBarcode } from "../barcode";
@@ -124,6 +125,7 @@ async function enrichBarcodes(order: Order): Promise<Order> {
 const UE = "userErrors { field message }";
 
 async function updateOrderItems(order: Order, items: OrderItem[]): Promise<void> {
+  await assertLiveActions();
   if (!items.length) throw new ShopifyError("Cannot remove every item from an order in Shopify; cancel the order instead.");
 
   const id = toGid("Order", numericId(order.shopifyOrderId));
@@ -184,6 +186,7 @@ async function updateOrderItems(order: Order, items: OrderItem[]): Promise<void>
 }
 
 async function cancelOrder(shopifyOrderId: string): Promise<void> {
+  await assertLiveActions();
   const r: any = await gql(
     `mutation($id: ID!) { orderCancel(orderId: $id, reason: OTHER, refund: false, restock: false, notifyCustomer: false, staffNote: "Cancelled from Mendeez OMS") { job { id } orderCancelUserErrors { field message code } } }`,
     { id: toGid("Order", numericId(shopifyOrderId)) },
@@ -246,6 +249,7 @@ async function listVariants(): Promise<ShopifyVariant[]> {
 }
 
 async function setInventoryQuantities(updates: { inventoryItemId: string; quantity: number }[]) {
+  await assertLiveActions();
   const failed: { inventoryItemId: string; error: string }[] = [];
   let ok = 0;
   // de-duplicate (last wins) and sanitise

@@ -1,4 +1,5 @@
 /** Stage transitions / bulk actions. Every id is processed independently: one failure never stops the rest. */
+import { assertLiveActions, liveActionsOn } from "../live-actions";
 import { getCourier } from "../couriers";
 import { gtech } from "../gtech";
 import { logEvent, type LogSource } from "../log";
@@ -85,6 +86,7 @@ export async function recheckInvIssue(order: Order, verb = "Re-check"): Promise<
 // Individual actions. Each throws on failure (caught per order by runActions).
 // ---------------------------------------------------------------------------------------------
 async function doCancel(order: Order): Promise<Outcome> {
+  await assertLiveActions(); // a cancel must reach the courier, GTECH and Shopify, or not happen at all
   const warnings: string[] = [];
   let working = order;
 
@@ -124,7 +126,7 @@ async function doBook(order: Order, courierId: CourierId | undefined, confirmRet
     return { stage: "approval", message: `Already booked with ${COURIER_LABELS[order.courier]} — tracking ${order.trackingNumber}` };
   }
   const id = courierId ?? order.courier;
-  if (!id || !COURIERS.includes(id)) throw new Rejected("Select a courier (PostEx or M&P) before booking");
+  if (!id || !COURIERS.includes(id)) throw new Rejected("Select a courier (PostEx) before booking");
   // A previous attempt got no clear answer: the courier may already hold a booking. A person must check first.
   if (order.lastError?.startsWith(UNCERTAIN) && !confirmRetry) {
     throw new Rejected(`${UNCERTAIN} the last attempt got no clear answer from the courier, so a booking may already exist. Check the courier portal for this order and cancel it there if it exists, then choose "Book anyway".`);
@@ -291,6 +293,7 @@ export async function runActions(req: ActionRequest): Promise<ActionResponse> {
 
 /** Auto tracking refresh for pending_shipment orders (used by the cron route). */
 export async function refreshAllTracking(limit = 25): Promise<{ checked: number; moved: number; failed: number }> {
+  if (!(await liveActionsOn())) return { checked: 0, moved: 0, failed: 0 };
   const rows = await getStore().list("orders", { eq: { stage: "pending_shipment" }, order: { column: "updated_at", ascending: true }, limit });
   const ids = rows.map((r) => String(r.id));
   if (!ids.length) return { checked: 0, moved: 0, failed: 0 };

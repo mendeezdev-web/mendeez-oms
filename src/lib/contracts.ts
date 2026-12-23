@@ -53,7 +53,7 @@ export interface BookingResult {
 }
 export interface CourierClient {
   id: CourierId;
-  /** Exact city list the courier accepts. M&P may return a static list. */
+  /** Exact city list the courier accepts. */
   listCities(): Promise<string[]>;
   /** Throws Error with a clear human message on failure (shown per order). Validates inputs first (city, phone). */
   book(order: Order): Promise<BookingResult>;

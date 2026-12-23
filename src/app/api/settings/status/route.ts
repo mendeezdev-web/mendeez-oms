@@ -8,7 +8,6 @@ const REQUIRED: Record<ServiceName, { label: string; vars: string[] }> = {
   shopify: { label: "Shopify", vars: ["SHOPIFY_STORE_DOMAIN", "SHOPIFY_ADMIN_TOKEN", "SHOPIFY_WEBHOOK_SECRET", "SHOPIFY_LOCATION_ID"] },
   gtech: { label: "GTECH", vars: ["GTECH_BASE_URL", "GTECH_API_KEY"] },
   postex: { label: "PostEx", vars: ["POSTEX_API_TOKEN"] },
-  mnp: { label: "M&P", vars: ["MNP_USERNAME", "MNP_PASSWORD"] },
   supabase: { label: "Supabase", vars: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] },
 };
 
